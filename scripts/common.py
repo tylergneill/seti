@@ -26,6 +26,7 @@ NO_AUTHOR = "—"    # nothing to identify: the text has no author
 
 WORK_ID = "Work ID"
 AUTHOR_ID = "Author ID"
+CONTAINED = "Contained work"  # a research finding: a further work in the row's e-text
 
 DEFAULT_THRESHOLD = 0.9
 # Pandit's own address for a record. /entity/<id>/work and the like are only
@@ -220,6 +221,78 @@ def proposal(row, field, position, suggested, confidence, basis, suggested_name=
     }
 
 
+def contained(row, work_id, confidence, basis, name="", author_id=None, author_name=""):
+    """A further work found inside a row's e-text, besides the work(s) its
+    Work ID slots stand for: a base text printed with its commentary, a root
+    text quoted in full through one, a second work bound into the same file.
+    Unlike a proposal, it fills no existing slot: applied, it adds a slot."""
+    return {
+        "row": row,
+        "work_id": work_id,          # a Pandit work ID
+        "name": name,                # the work's name, for the reports
+        "author_id": author_id,      # a Pandit person ID, or None
+        "author_name": author_name,  # as it should read in SETI's Author Name
+        "confidence": round(float(confidence), 2),
+        "basis": basis,
+    }
+
+
+def _append_slot(cell, value):
+    """`cell` with `value` added as a further slot. An empty cell, or one
+    holding only NO_AUTHOR, is replaced rather than extended."""
+    cell = cell.strip()
+    if cell in ("", NO_AUTHOR):
+        return value
+    return f"{cell}, {value}"
+
+
+def add_contained(master, found, threshold, pandit=None):
+    """Add confident contained works to their rows; report every finding.
+
+    A contained work at or above the threshold is appended to the row's
+    Work ID cell, unless the cell already lists it. Its author, when given
+    and not already in the row's Author ID cell, is appended to Author ID
+    and, by name, to Author Name, so that names and IDs keep their order.
+    Everything else goes to the notes. Returns (applied, notes, counts) in
+    the shape apply_proposals() reports.
+    """
+    applied, notes = [], []
+    counts = {"added": 0, "already listed": 0, "noted": 0}
+
+    def report(field, position, suggested, c, current, status):
+        name = c["name"] if field == WORK_ID else c["author_name"]
+        p = proposal(c["row"], field, position, suggested, c["confidence"], c["basis"], name)
+        return _report_row(master, p, current, status, pandit)
+
+    seen = set()
+    for c in sorted(found, key=lambda c: (c["row"], -c["confidence"])):
+        r, wid = c["row"], c["work_id"]
+        works = [w.strip() for w in split_cell(master.get(r, WORK_ID))[0]]
+        if wid in works or (r, wid) in seen:
+            counts["already listed"] += 1
+            continue
+        seen.add((r, wid))
+        if c["confidence"] < threshold:
+            notes.append(report(WORK_ID, len(works), wid, c, "", "contained work below threshold"))
+            counts["noted"] += 1
+            continue
+
+        master.set(r, WORK_ID, _append_slot(master.get(r, WORK_ID), wid))
+        applied.append(report(WORK_ID, len(works), wid, c, "", "added (contained work)"))
+        counts["added"] += 1
+
+        aid = c["author_id"]
+        authors = [a.strip() for a in split_cell(master.get(r, AUTHOR_ID))[0]]
+        if not aid or aid in authors:
+            continue
+        name = c["author_name"] or (pandit.name_of(aid) if pandit is not None else "")
+        position = 0 if authors in ([""], [NO_AUTHOR]) else len(authors)
+        master.set(r, AUTHOR_ID, _append_slot(master.get(r, AUTHOR_ID), aid))
+        master.set(r, "Author Name", _append_slot(master.get(r, "Author Name"), name))
+        applied.append(report(AUTHOR_ID, position, aid, c, "", "added (author of contained work)"))
+    return applied, notes, counts
+
+
 REPORT_COLUMNS = ["Row", "Line", "Collection", "Text Name", "Author Name", "Field", "Slot", "Current",
                   "Suggested ID", "Suggested Name", "Confidence", "Status", "Basis",
                   "Text Links", "Suggested Link", "Current Name", "Current Link", "Related Links"]
@@ -255,7 +328,7 @@ def related_records(master, pandit, p):
 
 
 def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwrite=False,
-                    dry_run=False, extra_notes=(), pandit=None):
+                    dry_run=False, extra_notes=(), pandit=None, contained_works=()):
     """Write confident proposals into the master; report the rest.
 
     A slot that is open ('...') is filled when the best proposal for it
@@ -268,6 +341,9 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
     suggested record, the record it replaces, and the related records (see
     related_records()), which need `pandit`. The reports carry the same
     links as columns.
+
+    `contained_works` (see contained()) add slots for further works found in
+    an e-text, after the existing slots are settled; see add_contained().
     """
     def report(p, current, status):
         return _report_row(master, p, current, status, pandit)
@@ -337,6 +413,13 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
                 status = "differs from current"
             notes.append(report(p, current, status))
         counts["noted"] += 1
+
+    if contained_works:
+        added, contained_notes, contained_counts = add_contained(master, contained_works, threshold, pandit)
+        applied += added
+        notes += contained_notes
+        counts["added"] = contained_counts["added"]
+        counts["noted"] += contained_counts["noted"]
 
     notes += list(extra_notes)
 
@@ -437,6 +520,7 @@ def print_summary(counts, paths, threshold):
     bands = agreement_bands(counts.get("confirmed_confidences", []), threshold)
     print(f"threshold {threshold:.2f}: "
           f"{counts['filled']} filled, {counts['replaced']} replaced, "
-          f"{counts['confirmed']} already agree{bands}, {counts['noted']} slots left in notes")
+          f"{counts['confirmed']} already agree{bands}, {counts['noted']} slots left in notes"
+          + (f", {counts['added']} contained works added" if "added" in counts else ""))
     for name, path in paths.items():
         print(f"  {name}: {path.relative_to(ROOT)}")

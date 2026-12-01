@@ -128,7 +128,47 @@ before you decide.
   among these, not as the answer.
 - Read only as much as identifies the text. Do not print the whole file.
 
-The rest of these instructions hold for a reading pass as for any other.
+### Other works in the file
+
+In a reading pass you also report every further work the e-text
+contains, besides the work or works its work slots stand for. That
+includes:
+
+- a base text printed with its commentary, whether in blocks before each
+  comment or quoted verse by verse through it;
+- a root text, such as kārikās, that a commentary carries in full;
+- a sub-commentary's commentary, when both are in the file;
+- a second or third work bound into the same file.
+
+It does not include a work quoted only here and there, or one the text
+merely names. Your evidence is the e-text itself: its colophons, the
+structure you can see (verses set off and numbered, then comment), and
+the openings of its parts. Report a work only when you have seen it in
+the file, and say where in your reasoning (a line number, a colophon).
+
+Report each such work as its own entry, with `"field": "Contained work"`
+and no `slot`:
+
+    {"row": 1601, "field": "Contained work", "id": "88956",
+     "name": "Īśvarapratyabhijñākārikā", "author_id": "85292",
+     "author_name": "Utpaladeva", "confidence": 0.95,
+     "reasoning": "Kārikās set off and numbered before each comment throughout (e.g. line 210); Pandit 88956 is Utpala's kārikās, and 89162, the commentary the row names, comments on it."}
+
+- `id`: the contained work's Pandit work ID, or `null` when you searched
+  and Pandit does not have it.
+- `name`: the work's name, as SETI might write it.
+- `author_id`: its author's Pandit person ID, or `null` when it has no
+  known author or Pandit lacks them. Give it even when the author is the
+  same person as the row's author: the master will not list a person
+  twice.
+- `author_name`: the author's name, as SETI might write it in its Author
+  Name column.
+- `confidence` and `reasoning`: as for any other finding. The same
+  thresholds apply: a contained work at 0.9 or above is added to the row
+  without review.
+
+A work the row already lists does no harm: it is skipped. The rest of
+these instructions hold for a reading pass as for any other.
 
 ## Deciding
 
@@ -197,9 +237,10 @@ entry for every `?` slot in the batch, in any order.
   relied on by ID.
 
 Cover every `?` slot. Do not add entries for slots you were not asked
-about, do not edit `items.json`, and do not write any other file. When
-`proposals.json` is written, reply with one line saying how many slots you
-identified, how many you found to be absent from Pandit, and how many you
-left below 0.9.
+about, apart from the "Contained work" entries of a reading pass. Do not
+edit `items.json`, and do not write any other file. When `proposals.json`
+is written, reply with one line saying how many slots you identified, how
+many you found to be absent from Pandit, how many you left below 0.9, and,
+in a reading pass, how many contained works you reported.
 
 Your batch directory is:

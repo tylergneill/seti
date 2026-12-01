@@ -7,6 +7,11 @@ every 'not in Pandit' finding, go to reports/<date>-research-notes.csv.
 A run prepared with --scope all may replace IDs already in the master; a
 run prepared with --scope open only fills '...' slots.
 
+In a reading pass (research_prep.py --read), a sub-agent may also report
+further works it found in a row's e-text ("Contained work" entries).
+Confident ones are added to the row as new Work ID slots, with their
+authors; the rest go to the notes.
+
 An ID a sub-agent gives that is not a Pandit work or person of the right
 kind is never written. It is reported instead.
 
@@ -16,10 +21,54 @@ kind is never written. It is reported instead.
 import argparse
 import json
 
-from common import (AUTHOR_ID, DEFAULT_THRESHOLD, ROOT, WORK_ID, Master, Pandit, apply_proposals, note_row,
-                    print_summary, proposal, split_cell)
+from common import (AUTHOR_ID, CONTAINED, DEFAULT_THRESHOLD, ROOT, WORK_ID, Master, Pandit, apply_proposals,
+                    contained, note_row, print_summary, proposal, split_cell)
 
 RESEARCH = ROOT / "tmp" / "research"
+
+
+def read_contained(f, items, master, pandit, batch, problems, extra):
+    """Check one "Contained work" entry; return it as a contained() finding,
+    or None after recording why not.
+
+    Only items of a reading pass may report contained works. A work the
+    agent could not find in Pandit, or an ID that is not a Pandit work, is
+    noted rather than applied; an author ID that is not a Pandit person is
+    dropped, and the work kept."""
+    try:
+        r = int(f["row"])
+        confidence = float(f.get("confidence") or 0)
+        reasoning = str(f.get("reasoning", "")).strip()
+        name = str(f.get("name") or "").strip()
+    except (KeyError, TypeError, ValueError):
+        problems.append(f"{batch}: unreadable entry {f!r}")
+        return None
+    if r not in items or not items[r].get("read"):
+        problems.append(f"{batch}: contained work for a row that is not in a reading pass: {f!r}")
+        return None
+    if master.key(r) != items[r]["key"]:
+        problems.append(f"{batch}: master row {master.sheet_row(r)} has changed since the run was prepared; skipped")
+        return None
+    position = len(split_cell(master.get(r, WORK_ID))[0])
+    work_id = f.get("id")
+    if work_id in (None, "", "null"):
+        extra.append(note_row(master, r, WORK_ID, position,
+                              f"contained work not found in Pandit: {name or '(unnamed)'}", reasoning))
+        return None
+    work_id = str(work_id).strip()
+    if work_id not in pandit.works:
+        extra.append(note_row(master, r, WORK_ID, position,
+                              f"sub-agent gave {work_id} for contained work {name or '(unnamed)'}, which is not a Pandit work",
+                              reasoning))
+        return None
+    author_id = f.get("author_id")
+    author_id = None if author_id in (None, "", "null") else str(author_id).strip()
+    if author_id and author_id not in pandit.persons:
+        problems.append(f"{batch}: row {master.sheet_row(r)} contained work {work_id}: "
+                        f"author {author_id} is not a Pandit person; work kept without it")
+        author_id = None
+    return contained(r, work_id, confidence, reasoning, name or pandit.name_of(work_id),
+                     author_id, str(f.get("author_name") or "").strip())
 
 
 def main():
@@ -35,7 +84,7 @@ def main():
     master = Master(meta["master"])
     pandit = Pandit(args.pandit)
 
-    proposals, extra, problems = [], [], []
+    proposals, found_contained, extra, problems = [], [], [], []
     done = missing = 0
     for batch in sorted(run_dir.glob("batch-*")):
         items = {item["row"]: item for item in json.loads((batch / "items.json").read_text(encoding="utf-8"))}
@@ -46,6 +95,11 @@ def main():
             continue
         done += 1
         for f in found:
+            if isinstance(f, dict) and f.get("field") == CONTAINED:
+                entry = read_contained(f, items, master, pandit, batch.name, problems, extra)
+                if entry:
+                    found_contained.append(entry)
+                continue
             try:
                 r, field, position = int(f["row"]), f["field"], int(f["slot"]) - 1
                 confidence = float(f.get("confidence") or 0)
@@ -81,9 +135,10 @@ def main():
 
     print(f"run {args.run} ({meta['scope']}): {done} batches read" + (f", {missing} still pending" if missing else ""))
     counts, paths = apply_proposals(master, proposals, "research", args.threshold,
-                                    overwrite=meta["scope"] == "all", dry_run=args.dry_run, extra_notes=extra, pandit=pandit)
+                                    overwrite=meta["scope"] == "all", dry_run=args.dry_run, extra_notes=extra, pandit=pandit,
+                                    contained_works=found_contained)
     print_summary(counts, paths, args.threshold)
-    not_found = sum(1 for e in extra if e["Status"] == "not found in Pandit")
+    not_found = sum(1 for e in extra if e["Status"].startswith(("not found in Pandit", "contained work not found")))
     print(f"{not_found} slots reported as not in Pandit; {len(extra) - not_found} invalid IDs set aside")
     for line in problems:
         print("  problem:", line)

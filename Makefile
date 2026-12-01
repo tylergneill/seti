@@ -19,7 +19,10 @@
 # LOCAL_MUKTALIB=<dir> hands the sub-agents a local copy of each Muktabodha
 # e-text whose GitHub link (Link 2) is in muktalib-v2-data, so they read it
 # from disk; the master keeps the GitHub link. READ=1 has them read every
-# selected row's e-text (top, bottom, colophons), not just judge by names.
+# selected row's e-text (top, bottom, colophons), not just judge by names,
+# and report further works it contains (a base text, a root text carried
+# by its commentary), which research-apply adds as new Work ID slots.
+# SCOPE=all READ=1 covers rows whose slots are already filled.
 #
 # SCOPE=open (default) touches only '...' slots. SCOPE=all re-identifies
 # every row and may replace IDs already there. THRESHOLD (default 0.9) is
