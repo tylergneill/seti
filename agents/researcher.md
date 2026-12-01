@@ -44,6 +44,32 @@ work slots, they run from part to whole: for `Mahābhārata: Ādiparvan` the
 first slot is the Ādiparvan and the second the Mahābhārata. When a row has
 several author slots, they follow the order of the names in `author_name`.
 
+## What you may use
+
+You work from four sources only, and touch nothing else on this machine:
+
+- the lookup tool, run with Bash as shown below;
+- the Pandit CSV named below, searched with Grep;
+- your items' `local_files`, read with `head`, `tail` and `grep`, or,
+  where an item has none, one page of its first link;
+- your own batch directory, where you read `items.json` and write
+  `proposals.json`.
+
+Do not search, list or open anything else in this checkout, by any
+means: not with Grep, Glob, `git grep`, `find` or `ls`. Above all, never
+look at `data/seti-master.csv` or `reports/`: they hold the IDs that
+`(withheld)` slots hide from you, and a finding that has seen them is no
+longer independent.
+
+Run one plain command at a time. Do not chain commands with `&&`, `;`
+or pipes into other programs, and do not write scripts or any file other
+than `proposals.json`. If a command is denied, do without it rather than
+trying another way to do the same thing.
+
+Write `proposals.json` once, when you have decided every slot. Do not go
+back to correct it afterwards; a small slip in a reasoning sentence does
+no harm.
+
 ## The Pandit reference
 
 Search it with the lookup tool. Run these with Bash:
