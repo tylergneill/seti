@@ -6,6 +6,8 @@
 #   make match SCOPE=all            # mechanical matcher, every row
 #   make research-prep LIMIT=50     # cut rows into batches for the LLM pass
 #   make research-prep OFFSET=100 LIMIT=100   # rows 101-200 only: one reviewable chunk
+#   make research-prep LOCAL_MUKTALIB=~/muktalib-v2-data   # read Muktabodha e-texts from a local checkout
+#   make research-prep READ=1 LOCAL_MUKTALIB=...   # second pass: sub-agents read each open row's e-text
 #   make research RUN=<run>         # Claude sub-agents research the batches
 #   make research RUN=<run> NO_APPLY=1   # ... and stop before applying them
 #   make research-apply RUN=<run>   # write their findings into the master
@@ -13,6 +15,11 @@
 #
 # Both matchers edit data/seti-master.csv in place and write what they were
 # less sure of to reports/. Review the master as a diff.
+#
+# LOCAL_MUKTALIB=<dir> hands the sub-agents a local copy of each Muktabodha
+# e-text whose GitHub link (Link 2) is in muktalib-v2-data, so they read it
+# from disk; the master keeps the GitHub link. READ=1 has them read every
+# selected row's e-text (top, bottom, colophons), not just judge by names.
 #
 # SCOPE=open (default) touches only '...' slots. SCOPE=all re-identifies
 # every row and may replace IDs already there. THRESHOLD (default 0.9) is
@@ -27,6 +34,8 @@ collection_flag = $(if $(COLLECTION),--collection "$(COLLECTION)")
 limit_flag = $(if $(LIMIT),--limit $(LIMIT))
 offset_flag = $(if $(OFFSET),--offset $(OFFSET))
 run_flag = $(if $(RUN),--run $(RUN))
+local_flag = $(if $(LOCAL_MUKTALIB),--local-copy "muktabodha-v2/muktalib-v2-data=$(LOCAL_MUKTALIB)")
+read_flag = $(if $(READ),--read)
 dry_flag = $(if $(DRY),--dry-run)
 workers_words = $(if $(WORKERS), Keep up to $(WORKERS) sub-agents in flight at a time.)
 # By default the research session applies its run when done; NO_APPLY=1 leaves
@@ -50,7 +59,7 @@ match:
 	$(PYTHON) scripts/match.py --scope $(SCOPE) --threshold $(THRESHOLD) $(collection_flag) $(dry_flag)
 
 research-prep:
-	$(PYTHON) scripts/research_prep.py --scope $(SCOPE) --batch-size $(BATCH) $(collection_flag) $(offset_flag) $(limit_flag) $(run_flag)
+	$(PYTHON) scripts/research_prep.py --scope $(SCOPE) --batch-size $(BATCH) $(collection_flag) $(offset_flag) $(limit_flag) $(run_flag) $(local_flag) $(read_flag)
 
 research:
 	@test -n "$(RUN)" || (echo "RUN=<run> is required; research-prep prints the name" && exit 1)

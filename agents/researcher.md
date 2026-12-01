@@ -31,6 +31,10 @@ Each item in `items.json` has:
   `alternative_author_names` — how SETI describes the e-text. A blank or
   `—` author name means SETI records no author.
 - `links` — where the e-text is online.
+- `local_files` (sometimes) — the same e-text as a file on this machine.
+  When it is there, read the e-text from it rather than from a link.
+- `read` (sometimes) — `true` when this is a reading pass: see *Reading
+  passes* below.
 - `work_slots`, `author_slots` — the row's ID slots. A `?` is a slot you
   are asked to identify. Anything else is context: an ID already settled,
   `—` for "no author", or `(withheld)` for a slot you are not being shown.
@@ -85,16 +89,46 @@ Things to know about how Pandit names things:
 
 ## Looking at the e-text
 
-When the names alone do not settle a row, you may open its first link and
-read the top of the file. E-texts often state the title, author, edition
-and commentary in a header. Fetch at most one page per row, read only what
-identifies the text, and do not follow further links. Many rows need no
-fetch at all.
+When the names alone do not settle a row, look at the e-text itself.
 
-A header may name an author that SETI leaves blank. Use that as evidence
-for which work the e-text is, and say so in your reasoning. Do not report
-on an author slot that is not a `?`: whether SETI should record that
-author is the editor's call.
+If the item has `local_files`, read the file there. It is the same
+e-text as the link, though it may lack the catalogue header a web page
+adds, and reading it costs nothing, so prefer it to any link. Read its first 60 or so lines and its last 60 or
+so lines, for example with `head -n 60` and `tail -n 60`. The top shows
+how the text opens. The bottom usually holds the colophon, which names
+the work, often its author, and, for a commentary, both the commentary
+and its base text. Do not print the whole file.
+
+Without `local_files`, you may open the row's first link and read the
+top of the file. Fetch at most one page per row, read only what
+identifies the text, and do not follow further links. Many rows need no
+look at all.
+
+A header or colophon may name an author that SETI leaves blank. Use that
+as evidence for which work the e-text is, and say so in your reasoning.
+Do not report on an author slot that is not a `?`: whether SETI should
+record that author is the editor's call.
+
+## Reading passes
+
+An item with `"read": true` comes from a second pass over slots that an
+earlier pass, working from names, could not settle. For these, reading
+the e-text is the point, not a fallback: read it for every such item,
+before you decide.
+
+- Read the top and the bottom of the file as above.
+- Then look inside it for further colophons. Files often hold a base
+  text with its commentary, or several short works, each closing with a
+  colophon of its own, typically a line beginning `iti` and ending in a
+  word such as `samāptam`, `samāptaḥ` or `samāptā`. Search for those
+  words (for example `grep -n -i "samāpt" FILE`) and read the lines
+  around each match.
+- Identify the slot from what the e-text says about itself: the
+  colophons first, then how it opens. Weigh SETI's names as one witness
+  among these, not as the answer.
+- Read only as much as identifies the text. Do not print the whole file.
+
+The rest of these instructions hold for a reading pass as for any other.
 
 ## Deciding
 
@@ -121,7 +155,7 @@ Give a number from 0 to 1 for each ID.
 
 - **0.95 and up**: the name matches and something independent confirms it.
   Pandit lists the SETI author as this work's author, or the base text and
-  commentator both agree, or the e-text's own header names it.
+  commentator both agree, or the e-text's own header or colophon names it.
 - **0.9**: one clear match with nothing against it, where the name is
   distinctive enough that a second work of that name is not a real worry.
   Findings at 0.9 and above are written into the master without review, so
