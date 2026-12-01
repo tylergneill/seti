@@ -334,7 +334,8 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
     A slot that is open ('...') is filled when the best proposal for it
     reaches the threshold. A slot that already holds an ID is replaced only
     with overwrite=True, and only by a different ID that reaches the
-    threshold. Everything else that disagrees with the master goes to the
+    threshold. No slot is given an ID that another slot of the same
+    cell already holds. Everything else that disagrees with the master goes to the
     notes file, at most three candidates per slot.
 
     Every change is printed with the Pandit pages to check it against: the
@@ -367,6 +368,20 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
         if position >= len(parts):
             continue
         current = parts[position].strip()
+
+        # An ID that another slot of this cell already holds would only
+        # duplicate it, and a replacement would lose what this slot held:
+        # a row naming a root text and its commentary, whose names match
+        # only the commentary, would end up listing the commentary twice.
+        # Such candidates are noted and never written.
+        elsewhere = {q.strip() for i, q in enumerate(parts) if i != position}
+        for p in ranked:
+            if p["suggested"] in elsewhere and p["suggested"] != current:
+                notes.append(report(p, current, "already in another slot of this cell"))
+        ranked = [p for p in ranked if p["suggested"] not in elsewhere or p["suggested"] == current]
+        if not ranked:
+            counts["noted"] += 1
+            continue
         best = ranked[0]
 
         is_open = current == OPEN
