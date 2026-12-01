@@ -12,7 +12,8 @@ sub-agent later writes proposals.json beside its items.json.
 
 With --scope open, IDs already in a row are shown to the sub-agent as
 context. With --scope all they are withheld, so that each identification
-is an independent reading that can then be compared with the master.
+is an independent reading that can then be compared with the master, and
+an author slot recorded as '—' (no author) is asked about too.
 
 Reading the e-texts:
 
@@ -49,8 +50,11 @@ LINKS = ["Link 1 (main)", "Link 2 (underlying)", "Link 3 (extract)"]
 
 
 def wanted_slots(parts, scope):
+    """The slots a sub-agent is asked about: the open ones, or, with scope
+    'all', every slot that holds anything, a '—' ("no author") included,
+    so that the row is reconsidered whole."""
     if scope == "all":
-        return [i for i, p in enumerate(parts) if p.strip() not in ("", NO_AUTHOR)]
+        return [i for i, p in enumerate(parts) if p.strip()]
     return [i for i, p in enumerate(parts) if p.strip() == OPEN]
 
 

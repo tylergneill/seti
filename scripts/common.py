@@ -412,6 +412,13 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
         if best["confidence"] >= threshold and (is_open or overwrite):
             parts[position] = parts[position].replace(current, best["suggested"]) if current else best["suggested"]
             master.set(r, field, join_cell(parts, seps))
+            if field == AUTHOR_ID and current == NO_AUTHOR:
+                # The row recorded no author; name the one found, in step.
+                names, name_seps = split_cell(master.get(r, "Author Name"))
+                if position < len(names) and names[position].strip() in ("", NO_AUTHOR):
+                    old = names[position].strip()
+                    names[position] = names[position].replace(old, best["suggested_name"]) if old else best["suggested_name"]
+                    master.set(r, "Author Name", join_cell(names, name_seps))
             status = "filled" if is_open else "replaced"
             counts[status] += 1
             applied.append(report(best, current, status))

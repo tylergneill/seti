@@ -207,6 +207,11 @@ For each `?` slot, give one of:
 - **`null`**, when you have searched and Pandit does not appear to have the
   entity. Say what you searched for. This is a useful finding, not a
   failure: it tells the editor the gap is in Pandit.
+- **`"—"`**, for an author slot only, when the work has no known author
+  (an anonymous tantra, say) and nothing in the e-text names one. An
+  `author_name` of `—` is SETI's earlier verdict, one witness among
+  others: when a colophon or the opening names an author, look for that
+  person, and give their ID, or `null` if Pandit lacks them.
 
 Identify the work the e-text actually is. An e-text of a commentary is the
 commentary, not its base text. An e-text of one chapter, book or part is

@@ -21,7 +21,7 @@ kind is never written. It is reported instead.
 import argparse
 import json
 
-from common import (AUTHOR_ID, CONTAINED, DEFAULT_THRESHOLD, ROOT, WORK_ID, Master, Pandit, apply_proposals,
+from common import (AUTHOR_ID, CONTAINED, DEFAULT_THRESHOLD, NO_AUTHOR, ROOT, WORK_ID, Master, Pandit, apply_proposals,
                     contained, note_row, print_summary, proposal, split_cell)
 
 RESEARCH = ROOT / "tmp" / "research"
@@ -121,6 +121,15 @@ def main():
             current = parts[position].strip() if position < len(parts) else ""
 
             suggested = f.get("id")
+            if suggested == NO_AUTHOR:
+                # "No author": confirms a '—' slot; never written over an ID.
+                if field != AUTHOR_ID:
+                    problems.append(f"{batch.name}: row {master.sheet_row(r)} gave '{NO_AUTHOR}' for a work slot")
+                elif current == NO_AUTHOR:
+                    proposals.append(proposal(r, field, position, NO_AUTHOR, confidence, reasoning, "no author"))
+                else:
+                    extra.append(note_row(master, r, field, position, "sub-agent says no author", reasoning, current))
+                continue
             if suggested in (None, "", "null"):
                 extra.append(note_row(master, r, field, position, "not found in Pandit", reasoning, current))
                 continue

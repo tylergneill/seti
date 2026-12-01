@@ -25,7 +25,8 @@
 # SCOPE=all READ=1 covers rows whose slots are already filled.
 #
 # SCOPE=open (default) touches only '...' slots. SCOPE=all re-identifies
-# every row and may replace IDs already there. THRESHOLD (default 0.9) is
+# every row, '—' (no author) slots included, and may replace IDs already
+# there. THRESHOLD (default 0.9) is
 # the confidence at which a finding is written rather than noted.
 
 PYTHON ?= python3
