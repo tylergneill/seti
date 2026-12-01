@@ -6,8 +6,8 @@
 #   make match SCOPE=all            # mechanical matcher, every row
 #   make research-prep LIMIT=50     # cut rows into batches for the LLM pass
 #   make research-prep OFFSET=100 LIMIT=100   # rows 101-200 only: one reviewable chunk
-#   make research-prep LOCAL_MUKTALIB=~/muktalib-v2-data   # read Muktabodha e-texts from a local checkout
-#   make research-prep READ=1 LOCAL_MUKTALIB=...   # second pass: sub-agents read each open row's e-text
+#   make research-prep COLLECTION="Muktabodha KSTS" LOCAL_DATA_PATH=~/muktalib-v2-data   # e-texts from a local copy
+#   make research-prep READ=1 COLLECTION=... LOCAL_DATA_PATH=...   # sub-agents read each row's e-text
 #   make research RUN=<run>         # Claude sub-agents research the batches
 #   make research RUN=<run> NO_APPLY=1   # ... and stop before applying them
 #   make research-apply RUN=<run>   # write their findings into the master
@@ -16,18 +16,24 @@
 # Both matchers edit data/seti-master.csv in place and write what they were
 # less sure of to reports/. Review the master as a diff.
 #
-# LOCAL_MUKTALIB=<dir> hands the sub-agents a local copy of each Muktabodha
-# e-text whose GitHub link (Link 2) is in muktalib-v2-data, so they read it
-# from disk; the master keeps the GitHub link. READ=1 has them read every
-# selected row's e-text (top, bottom, colophons), not just judge by names,
-# and report further works it contains (a base text, a root text carried
-# by its commentary), which research-apply adds as new Work ID slots.
-# SCOPE=all READ=1 covers rows whose slots are already filled.
+# COLLECTION=<name> limits a command to one collection, by its name in the
+# master's Collection column.
+#
+# LOCAL_DATA_PATH=<dir> points at a local copy of COLLECTION's data, so the
+# sub-agents read each e-text from disk; the master keeps its links. It needs
+# COLLECTION, because where the files sit differs by collection: see
+# scripts/local_texts.py, which knows the layouts it supports.
+#
+# READ=1 has the sub-agents read every selected row's e-text (top, bottom,
+# colophons), not just judge by names, and report further works it contains
+# (a base text, a root text carried by its commentary), which research-apply
+# adds as new Work ID slots. SCOPE=all READ=1 covers rows whose slots are
+# already filled.
 #
 # SCOPE=open (default) touches only '...' slots. SCOPE=all re-identifies
 # every row, '—' (no author) slots included, and may replace IDs already
-# there. THRESHOLD (default 0.9) is
-# the confidence at which a finding is written rather than noted.
+# there. THRESHOLD (default 0.9) is the confidence at which a finding is
+# written rather than noted.
 
 PYTHON ?= python3
 SCOPE ?= open
@@ -38,7 +44,7 @@ collection_flag = $(if $(COLLECTION),--collection "$(COLLECTION)")
 limit_flag = $(if $(LIMIT),--limit $(LIMIT))
 offset_flag = $(if $(OFFSET),--offset $(OFFSET))
 run_flag = $(if $(RUN),--run $(RUN))
-local_flag = $(if $(LOCAL_MUKTALIB),--local-copy "muktabodha-v2/muktalib-v2-data=$(LOCAL_MUKTALIB)")
+local_flag = $(if $(LOCAL_DATA_PATH),--local-data "$(LOCAL_DATA_PATH)")
 read_flag = $(if $(READ),--read)
 dry_flag = $(if $(DRY),--dry-run)
 workers_words = $(if $(WORKERS), Keep up to $(WORKERS) sub-agents in flight at a time.)
@@ -63,6 +69,7 @@ match:
 	$(PYTHON) scripts/match.py --scope $(SCOPE) --threshold $(THRESHOLD) $(collection_flag) $(dry_flag)
 
 research-prep:
+	@test -z "$(LOCAL_DATA_PATH)" -o -n "$(COLLECTION)" || (echo "LOCAL_DATA_PATH needs COLLECTION=<name>" && exit 1)
 	$(PYTHON) scripts/research_prep.py --scope $(SCOPE) --batch-size $(BATCH) $(collection_flag) $(offset_flag) $(limit_flag) $(run_flag) $(local_flag) $(read_flag)
 
 research:

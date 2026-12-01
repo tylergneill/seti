@@ -17,16 +17,15 @@ an author slot recorded as '—' (no author) is asked about too.
 
 Reading the e-texts:
 
-  research_prep.py --local-copy muktabodha-v2/muktalib-v2-data=~/muktalib-v2-data
-  research_prep.py --read --local-copy ...   # second pass: read every row's file
+  research_prep.py --collection "Muktabodha KSTS" --local-data ~/muktalib-v2-data
+  research_prep.py --read --collection ... --local-data ...   # read every row's file
 
---local-copy OWNER/REPO=DIR says that a local checkout of that GitHub
-repository is at DIR. A row link of the form
-https://github.com/OWNER/REPO/blob/<ref>/<path> is then given to the
-sub-agent as the local file DIR/<path> in its item's `local_files`, so it
-reads the text from disk instead of fetching it. The master keeps the
-GitHub link; local paths only ever go into the run under tmp/. Repeat the
-option for several repositories.
+--local-data DIR says that a local copy of the collection's data is at DIR.
+Each row's e-text is then given to the sub-agent as a file under DIR, in its
+item's `local_files`, so it reads the text from disk instead of fetching it.
+How a row's links map to a file differs by collection; scripts/local_texts.py
+holds that knowledge, which is why --local-data needs --collection. The
+master keeps its links; local paths only ever go into the run under tmp/.
 
 --read marks every item `"read": true`: the sub-agent must read the
 e-text itself (top, bottom and colophons) rather than judge from names.
@@ -41,9 +40,9 @@ import re
 import sys
 import unicodedata
 from pathlib import Path
-from urllib.parse import unquote
 
 from common import AUTHOR_ID, MASTER, NO_AUTHOR, OPEN, ROOT, WORK_ID, Master, split_cell
+from local_texts import layout_for, local_root
 
 RESEARCH = ROOT / "tmp" / "research"
 LINKS = ["Link 1 (main)", "Link 2 (underlying)", "Link 3 (extract)"]
@@ -58,44 +57,9 @@ def wanted_slots(parts, scope):
     return [i for i, p in enumerate(parts) if p.strip() == OPEN]
 
 
-def parse_local_copies(specs):
-    """Turn --local-copy OWNER/REPO=DIR options into {'owner/repo': Path(DIR)}."""
-    copies = {}
-    for spec in specs or []:
-        repo, sep, folder = spec.partition("=")
-        if not sep or repo.count("/") != 1 or not folder:
-            raise SystemExit(f"--local-copy wants OWNER/REPO=DIR, not {spec!r}")
-        path = Path(folder).expanduser().resolve()
-        if not path.is_dir():
-            raise SystemExit(f"--local-copy {spec}: {path} is not a directory")
-        copies[repo.strip().lower()] = path
-    return copies
-
-
-GITHUB_BLOB = re.compile(r"^https://github\.com/([^/]+/[^/]+)/blob/(.+)$")
-
-
-def local_file(link, copies):
-    """The local file behind a GitHub blob link, if its repository has a
-    local copy and the file is there; otherwise None.
-
-    The ref in a blob link may itself contain slashes (a branch named
-    a/b), so each split of '<ref>/<path>' is tried, shortest ref first,
-    and the first path that exists in the copy wins. The copy's own
-    checkout decides which version is read, not the ref in the link."""
-    m = GITHUB_BLOB.match(link.strip())
-    if not m or m.group(1).lower() not in copies:
-        return None
-    root = copies[m.group(1).lower()]
-    parts = unquote(m.group(2)).split("/")
-    for i in range(1, len(parts)):
-        candidate = root.joinpath(*parts[i:])
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def item_for(master, r, scope, copies=None, read=False):
+def item_for(master, r, scope, local=None, read=False):
+    """The sub-agent's view of row r, or None when the scope asks nothing of
+    it. `local` is (layout, root) from local_texts, or None."""
     work_parts, _ = split_cell(master.get(r, WORK_ID))
     author_parts, _ = split_cell(master.get(r, AUTHOR_ID))
     want_work = wanted_slots(work_parts, scope)
@@ -122,10 +86,11 @@ def item_for(master, r, scope, copies=None, read=False):
         "work_slots": shown(work_parts, want_work),
         "author_slots": shown(author_parts, want_author),
     }
-    if copies:
-        found = [str(p) for p in (local_file(link, copies) for link in links) if p]
+    if local:
+        layout, root = local
+        found = layout(links, root)
         if found:
-            item["local_files"] = found
+            item["local_files"] = [str(found)]
     if read:
         item["read"] = True
     return item
@@ -160,19 +125,23 @@ def main():
     ap.add_argument("--limit", type=int, help="at most this many rows")
     ap.add_argument("--batch-size", type=int, default=10, help="rows per sub-agent (default 10)")
     ap.add_argument("--run", help="name for this run (default: <date>-<HHMM>-<collection>-<scope>)")
-    ap.add_argument("--local-copy", action="append", metavar="OWNER/REPO=DIR",
-                    help="read GitHub blob links of this repository from a local checkout (repeatable)")
+    ap.add_argument("--local-data", metavar="DIR",
+                    help="a local copy of the collection's data, to read e-texts from (needs --collection)")
     ap.add_argument("--read", action="store_true",
                     help="second pass: the sub-agent reads each row's e-text, not just its names")
     args = ap.parse_args()
 
-    copies = parse_local_copies(args.local_copy)
+    local = None
+    if args.local_data:
+        if not args.collection:
+            raise SystemExit("--local-data needs --collection: where the files sit depends on the collection")
+        local = (layout_for(args.collection), local_root(args.local_data))
     master = Master(args.master)
     items = []
     for r in range(len(master.rows)):
         if args.collection and master.get(r, "Collection") != args.collection:
             continue
-        item = item_for(master, r, args.scope, copies, args.read)
+        item = item_for(master, r, args.scope, local, args.read)
         if item:
             items.append(item)
 
@@ -207,9 +176,9 @@ def main():
 
     print(f"run {run}: rows {first}-{last} of {selected} selected, "
           f"in {len(batches)} batches under {run_dir.relative_to(ROOT)}")
-    if copies:
-        local = sum(1 for item in items if item.get("local_files"))
-        print(f"{local} of {len(items)} rows have a local copy of their e-text")
+    if local:
+        n_local = sum(1 for item in items if item.get("local_files"))
+        print(f"{n_local} of {len(items)} rows have a local copy of their e-text")
     if args.read and not all(item.get("local_files") for item in items):
         print("note: --read rows without a local copy will be read from their links", file=sys.stderr)
     if last < selected:
