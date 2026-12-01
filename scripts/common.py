@@ -295,7 +295,7 @@ def add_contained(master, found, threshold, pandit=None):
 
 REPORT_COLUMNS = ["Row", "Line", "Collection", "Text Name", "Author Name", "Field", "Slot", "Current",
                   "Suggested ID", "Suggested Name", "Confidence", "Status", "Basis",
-                  "Text Links", "Suggested Link", "Current Name", "Current Link", "Related Links"]
+                  "Text Link", "Suggested Link", "Current Name", "Current Link", "Related Links"]
 
 # The row's own links to the e-text, for reading what the text really is.
 TEXT_LINKS = (("main", "Link 1 (main)"), ("underlying", "Link 2 (underlying)"), ("extract", "Link 3 (extract)"))
@@ -480,10 +480,8 @@ def print_change(row, dry_run=False):
     verb = f"would be {row['Status']}" if dry_run else row["Status"]
     print(f"  {verb}: row {row['Row']} (line {row['Line']}) {row['Collection']} "
           f"'{row['Text Name']}' {row['Field']} slot {row['Slot']} ({row['Confidence']})")
-    # Only the main link: the others are in the report's Text Links column.
-    for line in row["Text Links"].splitlines()[:1]:
-        label, url = line.split(None, 1)
-        print(f"      text    {label:<10} {clickable(url)}")
+    if row["Text Link"]:
+        print(f"      text    {clickable(row['Text Link'])}")
     if row["Current Link"]:
         print(f"      was     {row['Current']} {row['Current Name']}  {row['Current Link']}")
     print(f"      now     {row['Suggested ID']} {row['Suggested Name']}  {row['Suggested Link']}")
@@ -510,8 +508,8 @@ def _report_row(master, p, current, status, pandit=None):
         "Confidence": f"{p['confidence']:.2f}" if p["suggested"] else "",
         "Status": status,
         "Basis": p["basis"],
-        # One link per line: '<which> <link>'.
-        "Text Links": "\n".join(f"{label:<10} {url}" for label, url in text_links),
+        # The e-text's main link alone, so that a spreadsheet makes it clickable.
+        "Text Link": text_links[0][1] if text_links else "",
         "Suggested Link": pandit_link(p["suggested"]),
         # The record being replaced or contradicted, by name, so it can be
         # judged without opening its page (blank if pandit was not given).
