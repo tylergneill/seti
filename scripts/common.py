@@ -467,13 +467,14 @@ def clickable(url):
 
 
 def print_change(row, dry_run=False):
-    """One applied change, with the e-text's links and each Pandit page on a
+    """One applied change, with the e-text's main link and each Pandit page on a
     line of its own, so that a terminal makes them clickable: read the text,
     compare the records, then keep or revert the change."""
     verb = f"would be {row['Status']}" if dry_run else row["Status"]
     print(f"  {verb}: row {row['Row']} (line {row['Line']}) {row['Collection']} "
           f"'{row['Text Name']}' {row['Field']} slot {row['Slot']} ({row['Confidence']})")
-    for line in row["Text Links"].splitlines():
+    # Only the main link: the others are in the report's Text Links column.
+    for line in row["Text Links"].splitlines()[:1]:
         label, url = line.split(None, 1)
         print(f"      text    {label:<10} {clickable(url)}")
     if row["Current Link"]:
