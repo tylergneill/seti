@@ -374,7 +374,8 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
         # a row naming a root text and its commentary, whose names match
         # only the commentary, would end up listing the commentary twice.
         # Such candidates are noted and never written.
-        elsewhere = {q.strip() for i, q in enumerate(parts) if i != position}
+        # ('—' is not an ID: several author slots may each hold it.)
+        elsewhere = {q.strip() for i, q in enumerate(parts) if i != position} - {NO_AUTHOR}
         for p in ranked:
             if p["suggested"] in elsewhere and p["suggested"] != current:
                 notes.append(report(p, current, "already in another slot of this cell"))
@@ -412,6 +413,16 @@ def apply_proposals(master, proposals, tool, threshold=DEFAULT_THRESHOLD, overwr
         if best["confidence"] >= threshold and (is_open or overwrite):
             parts[position] = parts[position].replace(current, best["suggested"]) if current else best["suggested"]
             master.set(r, field, join_cell(parts, seps))
+            if field == AUTHOR_ID and best["suggested"] == NO_AUTHOR:
+                # An open slot found to have no author: '—', with its name in
+                # step. Counted apart from IDs filled.
+                names, name_seps = split_cell(master.get(r, "Author Name"))
+                if position < len(names) and not names[position].strip():
+                    names[position] = NO_AUTHOR
+                    master.set(r, "Author Name", join_cell(names, name_seps))
+                counts["no author"] = counts.get("no author", 0) + 1
+                applied.append(report(best, current, "filled: no author"))
+                continue
             if field == AUTHOR_ID and current == NO_AUTHOR:
                 # The row recorded no author; name the one found, in step.
                 names, name_seps = split_cell(master.get(r, "Author Name"))
@@ -543,5 +554,7 @@ def print_summary(counts, paths, threshold):
           f"{counts['filled']} filled, {counts['replaced']} replaced, "
           f"{counts['confirmed']} already agree{bands}, {counts['noted']} slots left in notes"
           + (f", {counts['added']} contained works added" if "added" in counts else ""))
+    if counts.get("no author"):
+        print(f"{counts['no author']} open author slots filled with '{NO_AUTHOR}' (no author)")
     for name, path in paths.items():
         print(f"  {name}: {path.relative_to(ROOT)}")

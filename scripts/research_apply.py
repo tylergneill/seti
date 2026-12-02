@@ -12,6 +12,12 @@ further works it found in a row's e-text ("Contained work" entries).
 Confident ones are added to the row as new Work ID slots, with their
 authors; the rest go to the notes.
 
+A sub-agent may answer '—' (no author) for an author slot. On an open slot
+whose Author Name is empty (the catalogue names no one), a confident '—'
+fills it, and the name with it; it's counted on its own line, apart from
+IDs filled. On a slot with an ID, or one the catalogue gives a name for, it
+is only noted.
+
 An ID a sub-agent gives that is not a Pandit work or person of the right
 kind is never written. It is reported instead.
 
@@ -21,10 +27,16 @@ kind is never written. It is reported instead.
 import argparse
 import json
 
-from common import (AUTHOR_ID, CONTAINED, DEFAULT_THRESHOLD, NO_AUTHOR, ROOT, WORK_ID, Master, Pandit, apply_proposals,
+from common import (AUTHOR_ID, CONTAINED, DEFAULT_THRESHOLD, NO_AUTHOR, OPEN, ROOT, WORK_ID, Master, Pandit, apply_proposals,
                     contained, note_row, print_summary, proposal, split_cell)
 
 RESEARCH = ROOT / "tmp" / "research"
+
+
+def author_name_at(master, r, position):
+    """The row's Author Name in place `position` ('' when there is none)."""
+    names, _ = split_cell(master.get(r, "Author Name"))
+    return names[position].strip() if position < len(names) else ""
 
 
 def read_contained(f, items, master, pandit, batch, problems, extra):
@@ -127,6 +139,10 @@ def main():
                     problems.append(f"{batch.name}: row {master.sheet_row(r)} gave '{NO_AUTHOR}' for a work slot")
                 elif current == NO_AUTHOR:
                     proposals.append(proposal(r, field, position, NO_AUTHOR, confidence, reasoning, "no author"))
+                elif current == OPEN and author_name_at(master, r, position) in ("", NO_AUTHOR):
+                    # An open slot the catalogue names no one for: a confident
+                    # "no author" fills it with '—' (and its name in step).
+                    proposals.append(proposal(r, field, position, NO_AUTHOR, confidence, reasoning, NO_AUTHOR))
                 else:
                     extra.append(note_row(master, r, field, position, "sub-agent says no author", reasoning, current))
                 continue
@@ -148,7 +164,9 @@ def main():
                                     contained_works=found_contained)
     print_summary(counts, paths, args.threshold)
     not_found = sum(1 for e in extra if e["Status"].startswith(("not found in Pandit", "contained work not found")))
-    print(f"{not_found} slots reported as not in Pandit; {len(extra) - not_found} invalid IDs set aside")
+    no_author = sum(1 for e in extra if e["Status"].startswith("sub-agent says no author"))
+    print(f"{not_found} slots reported as not in Pandit; {no_author} 'no author' answers on slots with an ID or a name; "
+          f"{len(extra) - not_found - no_author} invalid IDs set aside")
     for line in problems:
         print("  problem:", line)
     if args.dry_run:
