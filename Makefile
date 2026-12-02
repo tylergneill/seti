@@ -1,12 +1,13 @@
 # SETI: matching the master against the Pandit Project.
 #
 #   make pandit-copy                # bring in Pāṇḍitya's current cleaned extract
+#   make add-muktabodha LOCAL_DATA_PATH=~/muktalib-v2-data   # a basic row for each Muktabodha item not yet in the master (DRY=1 to preview)
 #   make check-ids-exist            # the copy is current, and every master ID exists in it as the right kind
 #   make match                     # mechanical matcher, open slots only
 #   make match SCOPE=all            # mechanical matcher, every row
 #   make research-prep LIMIT=50     # cut rows into batches for the LLM pass
 #   make research-prep OFFSET=100 LIMIT=100   # rows 101-200 only: one reviewable chunk
-#   make research-prep COLLECTION="Muktabodha KSTS" LOCAL_DATA_PATH=~/muktalib-v2-data   # e-texts from a local copy
+#   make research-prep COLLECTION="Muktabodha" LOCAL_DATA_PATH=~/muktalib-v2-data   # e-texts from a local copy
 #   make research-prep READ=1 COLLECTION=... LOCAL_DATA_PATH=...   # sub-agents read each row's e-text
 #   make research RUN=<run>         # Claude sub-agents research the batches
 #   make research RUN=<run> NO_APPLY=1   # ... and stop before applying them
@@ -54,10 +55,14 @@ apply_on = When the run is done, even with failed batches, run make research-app
 apply_off = Do not apply the run: skip step 5's research_apply.py. When the run is done, tell the user which batches finished or failed, and that they will run make research-apply RUN=$(RUN) themselves.
 apply_words = $(if $(NO_APPLY), $(apply_off), $(apply_on))
 
-.PHONY: pandit-copy check-ids-exist match research-prep research research-apply master-date
+.PHONY: pandit-copy add-muktabodha check-ids-exist match research-prep research research-apply master-date
 
 master-date:
 	$(PYTHON) scripts/master_date.py
+
+add-muktabodha:
+	@test -n "$(LOCAL_DATA_PATH)" || (echo "add-muktabodha needs LOCAL_DATA_PATH=<muktalib-v2-data checkout>" && exit 1)
+	$(PYTHON) scripts/add_muktabodha.py "$(LOCAL_DATA_PATH)" $(dry_flag)
 
 pandit-copy:
 	$(PYTHON) scripts/pandit_copy.py
