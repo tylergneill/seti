@@ -8,7 +8,6 @@
 #   make research-prep LIMIT=50     # cut rows into batches for the LLM pass
 #   make research-prep OFFSET=100 LIMIT=100   # rows 101-200 only: one reviewable chunk
 #   make research-prep COLLECTION="Muktabodha" LOCAL_DATA_PATH=~/muktalib-v2-data   # e-texts from a local copy
-#   make research-prep READ=1 COLLECTION=... LOCAL_DATA_PATH=...   # sub-agents read each row's e-text
 #   make research RUN=<run>         # Claude sub-agents research the batches
 #   make research RUN=<run> NO_APPLY=1   # ... and stop before applying them
 #   make research-apply RUN=<run>   # write their findings into the master
@@ -25,11 +24,10 @@
 # COLLECTION, because where the files sit differs by collection: see
 # scripts/local_texts.py, which knows the layouts it supports.
 #
-# READ=1 has the sub-agents read every selected row's e-text (top, bottom,
-# colophons), not just judge by names, and report further works it contains
-# (a base text, a root text carried by its commentary), which research-apply
-# adds as new Work ID slots. SCOPE=all READ=1 covers rows whose slots are
-# already filled.
+# The research sub-agents always read each row's e-text (top, bottom,
+# colophons) and report further works it contains (a base text, a root text
+# carried by its commentary), which research-apply adds as new Work ID
+# slots.
 #
 # SCOPE=open (default) touches only '...' slots. SCOPE=all re-identifies
 # every row, '—' (no author) slots included, and may replace IDs already
@@ -46,7 +44,6 @@ limit_flag = $(if $(LIMIT),--limit $(LIMIT))
 offset_flag = $(if $(OFFSET),--offset $(OFFSET))
 run_flag = $(if $(RUN),--run $(RUN))
 local_flag = $(if $(LOCAL_DATA_PATH),--local-data "$(LOCAL_DATA_PATH)")
-read_flag = $(if $(READ),--read)
 dry_flag = $(if $(DRY),--dry-run)
 workers_words = $(if $(WORKERS), Keep up to $(WORKERS) sub-agents in flight at a time.)
 # By default the research session applies its run when done; NO_APPLY=1 leaves
@@ -75,7 +72,7 @@ match:
 
 research-prep:
 	@test -z "$(LOCAL_DATA_PATH)" -o -n "$(COLLECTION)" || (echo "LOCAL_DATA_PATH needs COLLECTION=<name>" && exit 1)
-	$(PYTHON) scripts/research_prep.py --scope $(SCOPE) --batch-size $(BATCH) $(collection_flag) $(offset_flag) $(limit_flag) $(run_flag) $(local_flag) $(read_flag)
+	$(PYTHON) scripts/research_prep.py --scope $(SCOPE) --batch-size $(BATCH) $(collection_flag) $(offset_flag) $(limit_flag) $(run_flag) $(local_flag)
 
 research:
 	@test -n "$(RUN)" || (echo "RUN=<run> is required; research-prep prints the name" && exit 1)

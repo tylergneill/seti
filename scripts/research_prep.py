@@ -15,10 +15,11 @@ context. With --scope all they are withheld, so that each identification
 is an independent reading that can then be compared with the master, and
 an author slot recorded as '—' (no author) is asked about too.
 
-Reading the e-texts:
+Reading the e-texts: the sub-agents always read each row's e-text (top,
+bottom, colophons) and report the further works it contains. There is no
+names-only pass.
 
-  research_prep.py --collection "Muktabodha KSTS" --local-data ~/muktalib-v2-data
-  research_prep.py --read --collection ... --local-data ...   # read every row's file
+  research_prep.py --collection Muktabodha --local-data ~/muktalib-v2-data
 
 --local-data DIR says that a local copy of the collection's data is at DIR.
 Each row's e-text is then given to the sub-agent as a file under DIR, in its
@@ -26,11 +27,7 @@ item's `local_files`, so it reads the text from disk instead of fetching it.
 How a row's links map to a file differs by collection; scripts/local_texts.py
 holds that knowledge, which is why --local-data needs --collection. The
 master keeps its links; local paths only ever go into the run under tmp/.
-
---read marks every item `"read": true`: the sub-agent must read the
-e-text itself (top, bottom and colophons) rather than judge from names.
-It is meant for a second pass over what a names-only pass left open, and
-keeps the scope's selection: with --scope open, the slots still '...'.
+Without a local copy, the sub-agent reads the e-text from the row's link.
 """
 
 import argparse
@@ -57,7 +54,7 @@ def wanted_slots(parts, scope):
     return [i for i, p in enumerate(parts) if p.strip() == OPEN]
 
 
-def item_for(master, r, scope, local=None, read=False):
+def item_for(master, r, scope, local=None):
     """The sub-agent's view of row r, or None when the scope asks nothing of
     it. `local` is (layout, root) from local_texts, or None."""
     work_parts, _ = split_cell(master.get(r, WORK_ID))
@@ -91,8 +88,6 @@ def item_for(master, r, scope, local=None, read=False):
         found = layout(links, root)
         if found:
             item["local_files"] = [str(found)]
-    if read:
-        item["read"] = True
     return item
 
 
@@ -127,8 +122,6 @@ def main():
     ap.add_argument("--run", help="name for this run (default: <date>-<HHMM>-<collection>-<scope>)")
     ap.add_argument("--local-data", metavar="DIR",
                     help="a local copy of the collection's data, to read e-texts from (needs --collection)")
-    ap.add_argument("--read", action="store_true",
-                    help="second pass: the sub-agent reads each row's e-text, not just its names")
     args = ap.parse_args()
 
     local = None
@@ -141,7 +134,7 @@ def main():
     for r in range(len(master.rows)):
         if args.collection and master.get(r, "Collection") != args.collection:
             continue
-        item = item_for(master, r, args.scope, local, args.read)
+        item = item_for(master, r, args.scope, local)
         if item:
             items.append(item)
 
@@ -154,7 +147,7 @@ def main():
     chunked = bool(args.offset or args.limit)
     first, last = args.offset + 1, args.offset + len(items)
 
-    run = args.run or default_run_name(args.collection, args.scope + ("-read" if args.read else ""),
+    run = args.run or default_run_name(args.collection, args.scope,
                                        *((first, last) if chunked and items else ()))
     run_dir = RESEARCH / run
     if run_dir.exists():
@@ -169,7 +162,7 @@ def main():
         batch_dir.mkdir(parents=True)
         (batch_dir / "items.json").write_text(json.dumps(batch, ensure_ascii=False, indent=1), encoding="utf-8")
     (run_dir / "run.json").write_text(json.dumps({
-        "run": run, "scope": args.scope, "read": args.read, "master": str(Path(args.master).resolve()),
+        "run": run, "scope": args.scope, "master": str(Path(args.master).resolve()),
         "rows": len(items), "batches": len(batches),
         "collection": args.collection, "first": first, "last": last, "of": selected,
     }, indent=1), encoding="utf-8")
@@ -179,8 +172,8 @@ def main():
     if local:
         n_local = sum(1 for item in items if item.get("local_files"))
         print(f"{n_local} of {len(items)} rows have a local copy of their e-text")
-    if args.read and not all(item.get("local_files") for item in items):
-        print("note: --read rows without a local copy will be read from their links", file=sys.stderr)
+    if not all(item.get("local_files") for item in items):
+        print("note: rows without a local copy will be read from their links", file=sys.stderr)
     if last < selected:
         print(f"next chunk: OFFSET={last}" + (f" LIMIT={args.limit}" if args.limit else "")
               + f" (--offset {last} for the script)")

@@ -19,8 +19,10 @@ Each new row gets:
   '<alias> X', whose X goes to Alternative Author Names. Commentator is a
   flawed field (it should eventually be phased out), but what it holds is
   mostly author information, so it's used.
-- Author ID: one '...' per author name ('—' for a '—' name), or a single
-  '...' when the item names no one.
+- Author ID: one '...' per author name ('—' for a '—' name). An item that
+  names no one (no Author, no Commentator) is taken to be anonymous: its
+  Author Name and Author ID are both '—'. A reader who finds an author in
+  a colophon can still say so; no slot is kept open in case one does.
 - Work ID: one '...' per work the item is known to hold. A title that joins
   works ('<with>', '<with commentary>', '<and>', '<commentary on>', ...)
   or an item with a Commentator holds two; a comma-separated title of
@@ -33,7 +35,9 @@ Each new row gets:
 
 New rows go straight after the last Muktabodha row, in catalogue order.
 Items already in the master (by the catalogue number in Link 1) are
-skipped, so the script can be run again after the catalogue grows.
+skipped, so the script can be run again after the catalogue grows. On a
+rerun, a Muktabodha row whose Author Name is still empty and whose Author
+ID is still a single '...' is set to '—' in both, as a new row would be.
 
     python3 scripts/add_muktabodha.py ~/muktalib-v2-data --dry-run
     python3 scripts/add_muktabodha.py ~/muktalib-v2-data
@@ -124,7 +128,8 @@ def work_count(item, n_authors):
 
 def row_for(number, item, header):
     names, alts = authors(item)
-    author_ids = ", ".join(NO_AUTHOR if n == NO_AUTHOR else OPEN for n in names) or OPEN
+    names = names or [NO_AUTHOR]  # the catalogue names no one: anonymous
+    author_ids = ", ".join(NO_AUTHOR if n == NO_AUTHOR else OPEN for n in names)
     size = item.get("file_size")
     cells = {
         "Collection": COLLECTION,
@@ -159,6 +164,14 @@ def main():
             master.set(r, "Collection", COLLECTION)
             renamed += 1
 
+    # Rows made before anonymous items got '—': the same rule, applied now.
+    anonymous = 0
+    for r in ours:
+        if not master.get(r, "Author Name").strip() and master.get(r, AUTHOR_ID).strip() == OPEN:
+            master.set(r, "Author Name", NO_AUTHOR)
+            master.set(r, AUTHOR_ID, NO_AUTHOR)
+            anonymous += 1
+
     new = [row_for(n, catalogue[n], master.header) for n in sorted(catalogue) if n not in have]
     at = (ours[-1] + 1) if ours else len(master.rows)
     master.rows[at:at] = new
@@ -167,6 +180,7 @@ def main():
     multi = sum(row[master.col[WORK_ID]].count(OPEN) > 1 for row in new)
     print(f"{len(catalogue)} items in the catalogue, {len(have)} already in the master")
     print(f"renamed {renamed} '{OLD_COLLECTION}' rows to '{COLLECTION}'")
+    print(f"{anonymous} rows that name no author set to '—' (Author Name and Author ID)")
     print(f"{len(new)} new rows from spreadsheet row {at + 2}: {works} work slots, {multi} rows with more than one")
     if args.dry_run:
         for row in new:

@@ -7,8 +7,8 @@ every 'not in Pandit' finding, go to reports/<date>-research-notes.csv.
 A run prepared with --scope all may replace IDs already in the master; a
 run prepared with --scope open only fills '...' slots.
 
-In a reading pass (research_prep.py --read), a sub-agent may also report
-further works it found in a row's e-text ("Contained work" entries).
+A sub-agent may also report further works it found in a row's e-text
+("Contained work" entries).
 Confident ones are added to the row as new Work ID slots, with their
 authors; the rest go to the notes.
 
@@ -43,7 +43,7 @@ def read_contained(f, items, master, pandit, batch, problems, extra):
     """Check one "Contained work" entry; return it as a contained() finding,
     or None after recording why not.
 
-    Only items of a reading pass may report contained works. A work the
+    Only a row in the run may report contained works. A work the
     agent could not find in Pandit, or an ID that is not a Pandit work, is
     noted rather than applied; an author ID that is not a Pandit person is
     dropped, and the work kept."""
@@ -55,8 +55,8 @@ def read_contained(f, items, master, pandit, batch, problems, extra):
     except (KeyError, TypeError, ValueError):
         problems.append(f"{batch}: unreadable entry {f!r}")
         return None
-    if r not in items or not items[r].get("read"):
-        problems.append(f"{batch}: contained work for a row that is not in a reading pass: {f!r}")
+    if r not in items:
+        problems.append(f"{batch}: contained work for a row that is not in the run: {f!r}")
         return None
     if master.key(r) != items[r]["key"]:
         problems.append(f"{batch}: master row {master.sheet_row(r)} has changed since the run was prepared; skipped")

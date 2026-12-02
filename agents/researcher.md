@@ -33,8 +33,6 @@ Each item in `items.json` has:
 - `links` — where the e-text is online.
 - `local_files` (sometimes) — the same e-text as a file on this machine.
   When it is there, read the e-text from it rather than from a link.
-- `read` (sometimes) — `true` when this is a reading pass: see *Reading
-  passes* below.
 - `work_slots`, `author_slots` — the row's ID slots. A `?` is a slot you
   are asked to identify. Anything else is context: an ID already settled,
   `—` for "no author", or `(withheld)` for a slot you are not being shown.
@@ -113,36 +111,22 @@ Things to know about how Pandit names things:
   a title with or without `-sūtra`. A different spelling of the same name
   is the same name. A different name is not.
 
-## Looking at the e-text
+## Reading the e-text
 
-When the names alone do not settle a row, look at the e-text itself.
+Read every item's e-text before you decide. What the e-text says about
+itself is the best evidence you have; SETI's names are one witness among
+others, not the answer.
 
 If the item has `local_files`, read the file there. It is the same
 e-text as the link, though it may lack the catalogue header a web page
-adds, and reading it costs nothing, so prefer it to any link. Read its first 60 or so lines and its last 60 or
-so lines, for example with `head -n 60` and `tail -n 60`. The top shows
-how the text opens. The bottom usually holds the colophon, which names
-the work, often its author, and, for a commentary, both the commentary
-and its base text. Do not print the whole file.
+adds. Without `local_files`, open the row's first link and read the file
+there: fetch at most one page per row, and do not follow further links.
 
-Without `local_files`, you may open the row's first link and read the
-top of the file. Fetch at most one page per row, read only what
-identifies the text, and do not follow further links. Many rows need no
-look at all.
-
-A header or colophon may name an author that SETI leaves blank. Use that
-as evidence for which work the e-text is, and say so in your reasoning.
-Do not report on an author slot that is not a `?`: whether SETI should
-record that author is the editor's call.
-
-## Reading passes
-
-An item with `"read": true` comes from a second pass over slots that an
-earlier pass, working from names, could not settle. For these, reading
-the e-text is the point, not a fallback: read it for every such item,
-before you decide.
-
-- Read the top and the bottom of the file as above.
+- Read the top and the bottom of the file, about 60 lines each (for
+  example with `head -n 60` and `tail -n 60`). The top shows how the text
+  opens. The bottom usually holds the colophon, which names the work,
+  often its author, and, for a commentary, both the commentary and its
+  base text.
 - Then look inside it for further colophons. Files often hold a base
   text with its commentary, or several short works, each closing with a
   colophon of its own, typically a line beginning `iti` and ending in a
@@ -150,13 +134,17 @@ before you decide.
   words (for example `grep -n -i "samāpt" FILE`) and read the lines
   around each match.
 - Identify the slot from what the e-text says about itself: the
-  colophons first, then how it opens. Weigh SETI's names as one witness
-  among these, not as the answer.
+  colophons first, then how it opens.
 - Read only as much as identifies the text. Do not print the whole file.
+
+A header or colophon may name an author that SETI leaves blank. Use that
+as evidence for which work the e-text is, and say so in your reasoning.
+Do not report on an author slot that is not a `?`: whether SETI should
+record that author is the editor's call.
 
 ### Other works in the file
 
-In a reading pass you also report every further work the e-text
+You also report every further work the e-text
 contains, besides the work or works its work slots stand for. That
 includes:
 
@@ -193,8 +181,7 @@ and no `slot`:
   thresholds apply: a contained work at 0.9 or above is added to the row
   without review.
 
-A work the row already lists does no harm: it is skipped. The rest of
-these instructions hold for a reading pass as for any other.
+A work the row already lists does no harm: it is skipped.
 
 ## Deciding
 
@@ -268,10 +255,10 @@ entry for every `?` slot in the batch, in any order.
   relied on by ID.
 
 Cover every `?` slot. Do not add entries for slots you were not asked
-about, apart from the "Contained work" entries of a reading pass. Do not
+about, apart from your "Contained work" entries. Do not
 edit `items.json`, and do not write any other file. When `proposals.json`
 is written, reply with one line saying how many slots you identified, how
-many you found to be absent from Pandit, how many you left below 0.9, and,
-in a reading pass, how many contained works you reported.
+many you found to be absent from Pandit, how many you left below 0.9, and
+how many contained works you reported.
 
 Your batch directory is:
